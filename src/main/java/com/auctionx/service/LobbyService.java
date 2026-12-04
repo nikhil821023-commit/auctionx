@@ -77,6 +77,48 @@ public class LobbyService {
         return status;
     }
 
+    // ── Organizer adds a team straight into the lobby ─────────────────
+    public LobbyStatusDTO addTeamToLobby(Long tournamentId, Long teamId) {
+        Tournament tournament = tournamentRepository.findById(tournamentId)
+                .orElseThrow(() -> new RuntimeException("Tournament not found"));
+
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new RuntimeException("Team not found"));
+
+        if (team.getTournament() == null
+                || !team.getTournament().getId().equals(tournamentId)) {
+            throw new RuntimeException("Team does not belong to this tournament");
+        }
+
+        List<LobbySession> sessions = lobbyMap.computeIfAbsent(
+                tournamentId, k -> new ArrayList<>());
+
+        synchronized (sessions) {
+            sessions.removeIf(s -> s.getTeamId().equals(team.getId()));
+            sessions.add(LobbySession.builder()
+                    .sessionId("organizer-" + team.getId())   // not a real WebSocket session
+                    .teamId(team.getId())
+                    .tournamentId(tournamentId)
+                    .captainName(team.getCaptainName())
+                    .teamName(team.getTeamName())
+                    .teamColor(team.getTeamColor())
+                    .logoPath(team.getLogoPath())
+                    .isReady(true)                            // organizer added it, so it is ready
+                    .joinedAt(LocalDateTime.now())
+                    .role(LobbySession.LobbyRole.CAPTAIN)
+                    .build());
+        }
+
+        log.info("Organizer added team [{}] to lobby of tournament [{}]",
+                team.getTeamName(), tournament.getName());
+
+        LobbyStatusDTO status = buildLobbyStatus(tournamentId);
+        broadcastLobbyUpdate(tournamentId, status);
+        return status;
+    }
+
+
+
     // ── Captain marks themselves ready ────────────────────────────────
     public void setCaptainReady(Long tournamentId, String wsSessionId, boolean ready) {
         List<LobbySession> sessions = lobbyMap.getOrDefault(tournamentId, List.of());
