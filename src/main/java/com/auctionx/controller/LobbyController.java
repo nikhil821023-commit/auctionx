@@ -68,6 +68,17 @@ public class LobbyController {
         ));
     }
 
+    /** POST /api/lobby/{tournamentId}/add-team/{teamId} */
+    @PostMapping("/{tournamentId}/add-team/{teamId}")
+    public ResponseEntity<?> addTeam(@PathVariable Long tournamentId,
+                                     @PathVariable Long teamId) {
+        try {
+            return ResponseEntity.ok(lobbyService.addTeamToLobby(tournamentId, teamId));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────────
     // WEBSOCKET MESSAGE HANDLERS (STOMP)
     // ─────────────────────────────────────────────────────────────────
